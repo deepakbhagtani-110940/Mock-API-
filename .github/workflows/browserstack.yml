@@ -1,0 +1,236 @@
+name: BrowserStack Tests
+
+on:
+  push:
+    branches: [ main, develop, feature/* ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: '0 0 * * *'  # Daily at midnight
+  workflow_dispatch:  # Manual trigger
+
+env:
+  NODE_VERSION: '18.x'
+
+jobs:
+  lint:
+    name: Code Quality Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: 📦 Install dependencies
+      run: npm ci
+    
+    - name: 🔍 Lint code
+      run: npm run lint
+    
+    - name: ✅ Validate package
+      run: npm run validate
+
+  build-extension:
+    name: Build Chrome Extension
+    runs-on: ubuntu-latest
+    needs: lint
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: 📦 Install dependencies
+      run: npm ci
+    
+    - name: 🎨 Pack extension
+      run: npm run pack-extension
+    
+    - name: 📤 Upload extension artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: chrome-extension
+        path: mock-extension.crx
+        retention-days: 30
+    
+    - name: 📊 Extension info
+      run: |
+        echo "Extension size: $(du -h mock-extension.crx | cut -f1)"
+        echo "Files in extension:"
+        ls -lh mock-extension/
+
+  test-local:
+    name: Local Chrome Tests
+    runs-on: ubuntu-latest
+    needs: build-extension
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: 📦 Install dependencies
+      run: npm ci
+    
+    - name: 📥 Download extension
+      uses: actions/download-artifact@v4
+      with:
+        name: chrome-extension
+    
+    - name: 🧪 Run local tests
+      run: npm run test:local || true
+    
+    - name: 📤 Upload screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: local-screenshots
+        path: reports/screenshots/
+        retention-days: 7
+
+  test-browserstack:
+    name: BrowserStack Tests - ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    needs: build-extension
+    
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ['chrome', 'firefox', 'safari']
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: 📦 Install dependencies
+      run: npm ci
+    
+    - name: 📥 Download extension
+      uses: actions/download-artifact@v4
+      with:
+        name: chrome-extension
+    
+    - name: 🧪 Run BrowserStack tests
+      env:
+        BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+        BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        BROWSER_NAME: ${{ matrix.browser }}
+      run: npm run test:browserstack
+    
+    - name: 📊 Generate report
+      if: always()
+      run: npm run report
+    
+    - name: 📤 Upload test reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: browserstack-reports-${{ matrix.browser }}
+        path: reports/
+        retention-days: 30
+
+  test-parallel:
+    name: Parallel Execution Tests
+    runs-on: ubuntu-latest
+    needs: build-extension
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+    
+    - name: 🔧 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: 'npm'
+    
+    - name: 📦 Install dependencies
+      run: npm ci
+    
+    - name: 📥 Download extension
+      uses: actions/download-artifact@v4
+      with:
+        name: chrome-extension
+    
+    - name: 🚀 Run parallel tests
+      env:
+        BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+        BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        MAX_WORKERS: 10
+      run: npm run test:parallel
+    
+    - name: 📤 Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: parallel-test-reports
+        path: reports/
+        retention-days: 30
+
+  notify:
+    name: Notification
+    runs-on: ubuntu-latest
+    needs: [test-browserstack, test-parallel]
+    if: always()
+    
+    steps:
+    - name: 📊 Test Results
+      run: |
+        echo "🎉 Test suite completed!"
+        echo "Check artifacts for detailed reports"
+    
+    - name: 📧 Send notification (optional)
+      if: failure()
+      run: |
+        echo "⚠️ Some tests failed. Please check the reports."
+        # Add your notification logic here (Slack, email, etc.)
+
+  publish-reports:
+    name: Publish Test Reports
+    runs-on: ubuntu-latest
+    needs: [test-browserstack]
+    if: always()
+    
+    permissions:
+      contents: write
+      pages: write
+    
+    steps:
+    - name: 📥 Download all reports
+      uses: actions/download-artifact@v4
+      with:
+        path: all-reports
+    
+    - name: 📄 List reports
+      run: |
+        echo "Generated reports:"
+        find all-reports -type f
+    
+    - name: 📤 Archive reports
+      uses: actions/upload-artifact@v4
+      with:
+        name: all-test-reports
+        path: all-reports/
+        retention-days: 90

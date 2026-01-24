@@ -1,0 +1,17 @@
+node_modules/
+reports/
+*.log
+*.crx
+*.zip
+.DS_Store
+.env
+package-lock.json
+yarn.lock
+.vscode/
+.idea/
+*.pem
+*.key
+coverage/
+.nyc_output/
+dist/
+build/

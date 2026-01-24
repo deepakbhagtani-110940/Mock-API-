@@ -1,0 +1,60 @@
+{
+  "name": "nightwatch-mock-api-framework",
+  "version": "1.0.0",
+  "description": "Production-ready Nightwatch.js testing framework with network mocking capabilities for BrowserStack",
+  "main": "nightwatch.conf.js",
+  "scripts": {
+    "pretest": "npm run pack-extension",
+    "test": "nightwatch",
+    "test:local": "nightwatch --env local",
+    "test:browserstack": "nightwatch --env browserstack",
+    "test:parallel": "nightwatch --env browserstack --parallel",
+    "test:specific": "nightwatch --test",
+    "test:google": "nightwatch --env browserstack --test tests/google_mock_test.js",
+    "test:google:local": "nightwatch --env local --test tests/google_mock_test.js",
+    "pack-extension": "node scripts/pack-extension.js",
+    "setup": "node scripts/setup.js",
+    "clean": "node scripts/clean.js",
+    "report": "node scripts/generate-report.js",
+    "lint": "eslint . --ext .js",
+    "lint:fix": "eslint . --ext .js --fix",
+    "validate": "npm run lint && npm run pack-extension"
+  },
+  "keywords": [
+    "nightwatch",
+    "browserstack",
+    "automation",
+    "testing",
+    "mock-api",
+    "chrome-extension",
+    "e2e"
+  ],
+  "author": "QA Automation Team",
+  "license": "MIT",
+  "dependencies": {
+    "nightwatch": "^3.3.0",
+    "@nightwatch/browserstack": "^1.0.0",
+    "dotenv": "^16.4.1",
+    "chromedriver": "^120.0.0",
+    "geckodriver": "^4.3.0"
+  },
+  "devDependencies": {
+    "archiver": "^6.0.1",
+    "chalk": "^4.1.2",
+    "eslint": "^8.56.0",
+    "fs-extra": "^11.2.0",
+    "ora": "^5.4.1",
+    "yargs": "^17.7.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourusername/nightwatch-mock-api-framework.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/nightwatch-mock-api-framework/issues"
+  }
+}
